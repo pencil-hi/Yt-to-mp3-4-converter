@@ -1,0 +1,6 @@
+{
+  "name": "FramePull",
+  "description": "Convert YouTube video links into clean, fast-start MP4 files in up to 1080p Full HD and download them directly.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
