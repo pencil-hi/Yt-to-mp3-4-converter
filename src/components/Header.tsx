@@ -3,17 +3,17 @@ import type { User } from 'firebase/auth';
 
 interface HeaderProps {
   user: User | null;
-  authReady: boolean;
   isSigningIn: boolean;
-  onSignIn: () => void;
+  onOpenLogIn: () => void;
+  onOpenSignUp: () => void;
   onSignOut: () => void;
 }
 
 export const Header: React.FC<HeaderProps> = ({
   user,
-  authReady,
   isSigningIn,
-  onSignIn,
+  onOpenLogIn,
+  onOpenSignUp,
   onSignOut,
 }) => {
   const accountLabel =
@@ -23,12 +23,12 @@ export const Header: React.FC<HeaderProps> = ({
 
   return (
     <header className="border-b border-slate-200 bg-white">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
+      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 sm:gap-8 px-4 sm:px-6 py-4">
         <a
           href="#converter"
-          className="font-display text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 rounded"
+          className="font-display text-sm sm:text-lg font-bold tracking-tight text-slate-900 whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2 rounded"
         >
-          FramePull
+          Youtube to MP4 Converter
         </a>
 
         <nav
@@ -61,7 +61,7 @@ export const Header: React.FC<HeaderProps> = ({
           </a>
         </nav>
 
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex items-center gap-2.5 shrink-0">
           {user ? (
             <div className="flex items-center gap-3">
               <span className="hidden sm:inline max-w-[160px] truncate text-sm font-medium text-slate-700">
@@ -72,18 +72,28 @@ export const Header: React.FC<HeaderProps> = ({
                 onClick={onSignOut}
                 className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
               >
-                Sign Out
+                Log Out
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              onClick={onSignIn}
-              disabled={isSigningIn}
-              className="min-h-[40px] rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-            >
-              {isSigningIn ? 'Signing In...' : 'Sign In'}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={onOpenLogIn}
+                disabled={isSigningIn}
+                className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-3 sm:px-4 py-2 text-xs sm:text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+              >
+                Log In
+              </button>
+              <button
+                type="button"
+                onClick={onOpenSignUp}
+                disabled={isSigningIn}
+                className="min-h-[40px] rounded-lg bg-slate-900 px-3 sm:px-4 py-2 text-xs sm:text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+              >
+                Sign Up
+              </button>
+            </>
           )}
         </div>
       </div>

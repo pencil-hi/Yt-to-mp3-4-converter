@@ -14,6 +14,12 @@ import {
   serializeJob,
   startConversionJob,
 } from './server/converter.ts';
+import {
+  emailVerificationStore,
+  isSmtpConfigured,
+  normalizeEmailAddress,
+  sendVerificationCodeEmail,
+} from './server/emailVerification.ts';
 import { extractYouTubeVideoId, isValidQualityPreset } from './src/utils/youtube.ts';
 
 const PORT = 3000;
@@ -150,6 +156,78 @@ async function startServer() {
     }
   });
 
+  app.post('/api/auth/send-verification-code', async (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const rawEmail = typeof body.email === 'string' ? body.email : '';
+    const displayName = typeof body.displayName === 'string' ? body.displayName.trim() : '';
+    const normalizedEmail = normalizeEmailAddress(rawEmail);
+
+    if (!normalizedEmail) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+
+    if (!isSmtpConfigured()) {
+      res.status(503).json({
+        error:
+          'Email code delivery requires SMTP credentials on the server (SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS, SMTP_FROM in Secrets). You can also use Continue with Google.',
+        smtpConfigured: false,
+      });
+      return;
+    }
+
+    const issued = emailVerificationStore.issueChallenge(normalizedEmail);
+    if (!issued.ok) {
+      res.status(429).json({
+        error: `Please wait ${issued.retryAfterSeconds}s before requesting another verification code.`,
+        retryAfterSeconds: issued.retryAfterSeconds,
+      });
+      return;
+    }
+
+    try {
+      await sendVerificationCodeEmail({
+        toEmail: normalizedEmail,
+        displayName,
+        code: issued.code,
+      });
+      res.json({
+        ok: true,
+        expiresInSeconds: issued.expiresInSeconds,
+        cooldownSeconds: issued.cooldownSeconds,
+      });
+    } catch {
+      emailVerificationStore.deleteChallenge(normalizedEmail);
+      res.status(502).json({
+        error: 'Could not send the verification email. Check your SMTP settings and email address.',
+      });
+    }
+  });
+
+  app.post('/api/auth/verify-email-code', (req, res) => {
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const rawEmail = typeof body.email === 'string' ? body.email : '';
+    const code = typeof body.code === 'string' ? body.code : '';
+    const normalizedEmail = normalizeEmailAddress(rawEmail);
+
+    if (!normalizedEmail) {
+      res.status(400).json({ error: 'Enter a valid email address.' });
+      return;
+    }
+
+    const result = emailVerificationStore.verifyCode(normalizedEmail, code);
+    if (!result.ok) {
+      res.status(400).json({
+        error: result.message,
+        reason: result.reason,
+        attemptsRemaining: result.attemptsRemaining,
+      });
+      return;
+    }
+
+    res.json({ ok: true });
+  });
+
   // Periodic cleanup of expired conversion jobs
   const cleanupTimer = setInterval(() => {
     void cleanupExpiredJobs();
@@ -197,7 +275,7 @@ async function startServer() {
   }
 
   httpServer.listen(PORT, '0.0.0.0', () => {
-    console.log(`FramePull server listening on http://localhost:${PORT}`);
+    console.log(`Youtube to MP4 Converter server listening on http://localhost:${PORT}`);
   });
 }
 

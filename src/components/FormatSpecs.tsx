@@ -55,7 +55,7 @@ export const FormatSpecs: React.FC = () => {
               02. Choose MP4 quality
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-slate-600">
-              FramePull inspects available video and audio tracks and lets you pick 1080p, 720p, 480p, or 360p.
+              Youtube to MP4 Converter inspects available video and audio tracks and lets you pick 1080p, 720p, 480p, or 360p.
             </p>
           </div>
           <div className="rounded-xl border border-slate-200 bg-white p-5">

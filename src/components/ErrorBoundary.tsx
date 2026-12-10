@@ -30,14 +30,14 @@ export class ErrorBoundary extends React.Component<
               Something went wrong
             </h1>
             <p className="mt-2 text-sm text-slate-600 leading-relaxed">
-              FramePull encountered an unexpected application error. Reload the page to continue.
+              Youtube to MP4 Converter encountered an unexpected application error. Reload the page to continue.
             </p>
             <button
               type="button"
               onClick={() => window.location.reload()}
               className="mt-5 min-h-[42px] rounded-lg bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
             >
-              Reload FramePull
+              Reload Site
             </button>
           </div>
         </div>

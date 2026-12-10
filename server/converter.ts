@@ -620,7 +620,7 @@ async function processConversionJob(job: ConversionJob, cookieHeader?: string): 
       job.status = 'failed';
       job.needsCookies = botBlocked;
       job.error = botBlocked
-        ? 'YouTube blocked direct media streaming from this server IP ("Sign in to confirm you’re not a bot"). Open Session Options to supply optional YouTube cookies, or run FramePull from a residential connection.'
+        ? 'YouTube blocked direct media streaming from this server IP ("Sign in to confirm you’re not a bot"). Open Session Options to supply optional YouTube cookies, or run Youtube to MP4 Converter from a residential connection.'
         : lastErrorMessage;
       job.stageLabel = 'Conversion failed';
       job.updatedAt = Date.now();

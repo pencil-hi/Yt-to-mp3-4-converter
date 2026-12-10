@@ -1,6 +1,15 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut,
+  updateProfile,
+  type User,
+} from 'firebase/auth';
 import { AlertCircle, ArrowRight, Link2, X } from 'lucide-react';
+import { AuthModal } from './components/AuthModal';
 import { CookieModal } from './components/CookieModal';
 import { FormatSpecs } from './components/FormatSpecs';
 import { Header } from './components/Header';
@@ -27,6 +36,7 @@ import {
   upsertHistoryItem,
 } from './utils/history';
 import { extractYouTubeVideoId, type QualityPreset } from './utils/youtube';
+import { formatFirebaseAuthError, type AuthMode } from './utils/authForm';
 
 const SAMPLE_YOUTUBE_URL = 'https://www.youtube.com/watch?v=jNQXAC9IVRw';
 
@@ -35,6 +45,14 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [isSigningIn, setIsSigningIn] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [authModalMode, setAuthModalMode] = useState<AuthMode | null>(null);
+  const [modalAuthError, setModalAuthError] = useState<string | null>(null);
+  const [pendingSignUp, setPendingSignUp] = useState<{
+    displayName: string;
+    email: string;
+    password: string;
+  } | null>(null);
+  const [, setProfileVersion] = useState(0);
 
   const [savedVideos, setSavedVideos] = useState<SavedConversionRecord[]>([]);
   const [isLoadingSaved, setIsLoadingSaved] = useState(false);
@@ -117,27 +135,137 @@ export default function App() {
     return () => stopPolling();
   }, [stopPolling]);
 
-  const handleSignIn = async () => {
+  const openAuthModal = (mode: AuthMode) => {
     setAuthError(null);
+    setModalAuthError(null);
+    setPendingSignUp(null);
+    setAuthModalMode(mode);
+  };
+
+  const handleGoogleAuth = async () => {
+    setAuthError(null);
+    setModalAuthError(null);
     setIsSigningIn(true);
     try {
       await signInWithPopup(auth, googleProvider);
+      setPendingSignUp(null);
+      setAuthModalMode(null);
     } catch (err) {
       const code = (err as { code?: string })?.code;
-      if (code === 'auth/popup-blocked') {
-        setAuthError(
-          'Sign-in popup was blocked by your browser. Please allow popups for this site and try again.',
-        );
-      } else if (
-        code !== 'auth/popup-closed-by-user' &&
-        code !== 'auth/cancelled-popup-request'
-      ) {
-        setAuthError(
-          err instanceof Error
-            ? err.message
-            : 'Unable to sign in with Google. Please try again.',
-        );
+      if (code !== 'auth/popup-closed-by-user' && code !== 'auth/cancelled-popup-request') {
+        setModalAuthError(formatFirebaseAuthError(err));
       }
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleEmailLogIn = async (email: string, password: string) => {
+    setAuthError(null);
+    setModalAuthError(null);
+    setIsSigningIn(true);
+    try {
+      await signInWithEmailAndPassword(auth, email, password);
+      setAuthModalMode(null);
+    } catch (err) {
+      setModalAuthError(formatFirebaseAuthError(err));
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const requestEmailCode = async (
+    displayName: string,
+    email: string,
+    password: string,
+  ): Promise<{ ok: boolean; cooldownSeconds?: number }> => {
+    setAuthError(null);
+    setModalAuthError(null);
+    setIsSigningIn(true);
+    try {
+      const res = await fetch('/api/auth/send-verification-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName, email }),
+      });
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean;
+        cooldownSeconds?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.ok) {
+        setModalAuthError(
+          data.error || 'Could not send a verification code to your email.',
+        );
+        return { ok: false };
+      }
+
+      setPendingSignUp({ displayName, email, password });
+      return { ok: true, cooldownSeconds: data.cooldownSeconds ?? 30 };
+    } catch {
+      setModalAuthError('Network error while sending the verification code.');
+      return { ok: false };
+    } finally {
+      setIsSigningIn(false);
+    }
+  };
+
+  const handleResendSignUpCode = async (): Promise<{
+    ok: boolean;
+    cooldownSeconds?: number;
+  }> => {
+    if (!pendingSignUp) {
+      return { ok: false };
+    }
+    return requestEmailCode(
+      pendingSignUp.displayName,
+      pendingSignUp.email,
+      pendingSignUp.password,
+    );
+  };
+
+  const handleVerifySignUpCode = async (code: string) => {
+    if (!pendingSignUp) {
+      setModalAuthError('Enter your name, email, and password first.');
+      return;
+    }
+
+    setAuthError(null);
+    setModalAuthError(null);
+    setIsSigningIn(true);
+    try {
+      const verifyRes = await fetch('/api/auth/verify-email-code', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          email: pendingSignUp.email,
+          code,
+        }),
+      });
+      const verifyData = (await verifyRes.json().catch(() => ({}))) as {
+        ok?: boolean;
+        error?: string;
+      };
+      if (!verifyRes.ok || !verifyData.ok) {
+        setModalAuthError(verifyData.error || 'Invalid or expired verification code.');
+        return;
+      }
+
+      const credential = await createUserWithEmailAndPassword(
+        auth,
+        pendingSignUp.email,
+        pendingSignUp.password,
+      );
+      await updateProfile(credential.user, {
+        displayName: pendingSignUp.displayName,
+      });
+      await ensureUserAccountDoc(credential.user);
+      setUser(credential.user);
+      setProfileVersion((v) => v + 1);
+      setPendingSignUp(null);
+      setAuthModalMode(null);
+    } catch (err) {
+      setModalAuthError(formatFirebaseAuthError(err));
     } finally {
       setIsSigningIn(false);
     }
@@ -149,7 +277,7 @@ export default function App() {
       await signOut(auth);
     } catch (err) {
       setAuthError(
-        err instanceof Error ? err.message : 'Unable to sign out right now.',
+        err instanceof Error ? err.message : 'Unable to log out right now.',
       );
     }
   };
@@ -337,9 +465,9 @@ export default function App() {
     <div className="min-h-screen bg-[#F8FAFC] text-slate-900 flex flex-col">
       <Header
         user={user}
-        authReady={authReady}
         isSigningIn={isSigningIn}
-        onSignIn={() => void handleSignIn()}
+        onOpenLogIn={() => openAuthModal('login')}
+        onOpenSignUp={() => openAuthModal('signup')}
         onSignOut={() => void handleSignOut()}
       />
 
@@ -381,7 +509,7 @@ export default function App() {
                 </h1>
                 <p className="mt-3 text-base leading-relaxed text-slate-600">
                   Paste any YouTube video URL to inspect streams, pick your preferred MP4 resolution, and download a ready-to-play H.264 file.
-                  {!user && ' Sign in anytime to save every converted video to your account.'}
+                  {!user && ' Sign up or log in anytime to save every converted video to your account.'}
                 </p>
               </div>
 
@@ -516,7 +644,7 @@ export default function App() {
 
       <footer className="border-t border-slate-200 bg-white">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-5 text-xs text-slate-500">
-          <span>FramePull · YouTube to MP4 Converter</span>
+          <span>Youtube to MP4 Converter</span>
           <span>Only convert content you own or have permission to download.</span>
         </div>
       </footer>
@@ -526,6 +654,25 @@ export default function App() {
         currentCookies={sessionCookies}
         onSave={(next) => setSessionCookies(next)}
         onClose={() => setIsCookieModalOpen(false)}
+      />
+
+      <AuthModal
+        isOpen={authModalMode !== null}
+        mode={authModalMode ?? 'login'}
+        isBusy={isSigningIn}
+        error={modalAuthError}
+        onChangeMode={(nextMode) => setAuthModalMode(nextMode)}
+        onSubmitLogIn={handleEmailLogIn}
+        onRequestSignUpCode={requestEmailCode}
+        onVerifySignUpCode={handleVerifySignUpCode}
+        onResendSignUpCode={handleResendSignUpCode}
+        onCancelSignUpVerification={() => setPendingSignUp(null)}
+        onContinueWithGoogle={handleGoogleAuth}
+        onClearError={() => setModalAuthError(null)}
+        onClose={() => {
+          setPendingSignUp(null);
+          setAuthModalMode(null);
+        }}
       />
     </div>
   );
