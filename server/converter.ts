@@ -255,7 +255,7 @@ export async function fetchVideoMetadata(
     availableQualities: ['1080', '720', '480', '360'],
     streamable: false,
     notice:
-      'YouTube requires session verification from cloud server IPs to stream this video. Add optional YouTube cookies in Connection Settings before converting if direct conversion is blocked.',
+      'YouTube requires session verification from cloud server IPs to stream this video. Add optional YouTube cookies in Session Options before converting if direct conversion is blocked.',
   };
 }
 
@@ -620,7 +620,7 @@ async function processConversionJob(job: ConversionJob, cookieHeader?: string): 
       job.status = 'failed';
       job.needsCookies = botBlocked;
       job.error = botBlocked
-        ? 'YouTube blocked direct media streaming from this server IP ("Sign in to confirm you’re not a bot"). Open Connection Settings to supply optional YouTube cookies, or run FramePull from a residential connection.'
+        ? 'YouTube blocked direct media streaming from this server IP ("Sign in to confirm you’re not a bot"). Open Session Options to supply optional YouTube cookies, or run FramePull from a residential connection.'
         : lastErrorMessage;
       job.stageLabel = 'Conversion failed';
       job.updatedAt = Date.now();

@@ -1,11 +1,26 @@
 import React from 'react';
+import type { User } from 'firebase/auth';
 
 interface HeaderProps {
-  onOpenSettings: () => void;
-  hasCustomCookies: boolean;
+  user: User | null;
+  authReady: boolean;
+  isSigningIn: boolean;
+  onSignIn: () => void;
+  onSignOut: () => void;
 }
 
-export const Header: React.FC<HeaderProps> = ({ onOpenSettings, hasCustomCookies }) => {
+export const Header: React.FC<HeaderProps> = ({
+  user,
+  authReady,
+  isSigningIn,
+  onSignIn,
+  onSignOut,
+}) => {
+  const accountLabel =
+    user?.displayName?.split(' ')[0] ||
+    user?.email?.split('@')[0] ||
+    'Account';
+
   return (
     <header className="border-b border-slate-200 bg-white">
       <div className="mx-auto flex max-w-6xl items-center justify-between gap-8 px-6 py-4">
@@ -46,14 +61,30 @@ export const Header: React.FC<HeaderProps> = ({ onOpenSettings, hasCustomCookies
           </a>
         </nav>
 
-        <div className="flex items-center shrink-0">
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            className="min-h-[40px] px-4 py-2 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
-          >
-            {hasCustomCookies ? 'Cookies Active' : 'Session Options'}
-          </button>
+        <div className="flex items-center gap-3 shrink-0">
+          {user ? (
+            <div className="flex items-center gap-3">
+              <span className="hidden sm:inline max-w-[160px] truncate text-sm font-medium text-slate-700">
+                {accountLabel}
+              </span>
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="min-h-[40px] rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 hover:text-slate-900 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+              >
+                Sign Out
+              </button>
+            </div>
+          ) : (
+            <button
+              type="button"
+              onClick={onSignIn}
+              disabled={isSigningIn}
+              className="min-h-[40px] rounded-lg bg-slate-900 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-800 disabled:opacity-60 transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600 focus-visible:ring-offset-2"
+            >
+              {isSigningIn ? 'Signing In...' : 'Sign In'}
+            </button>
+          )}
         </div>
       </div>
     </header>

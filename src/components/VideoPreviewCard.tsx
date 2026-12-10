@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -40,6 +40,10 @@ export const VideoPreviewCard: React.FC<VideoPreviewCardProps> = ({
   onOpenSettings,
 }) => {
   const [imgFailed, setImgFailed] = useState(false);
+
+  useEffect(() => {
+    setImgFailed(false);
+  }, [video?.videoId]);
 
   if (isFetching) {
     return (

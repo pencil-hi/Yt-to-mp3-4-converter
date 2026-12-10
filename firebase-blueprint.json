@@ -1,0 +1,158 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "User Account",
+      "description": "Authenticated user account record owned strictly by the signed-in Firebase user.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "User display name from Google sign-in."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 254,
+          "description": "Verified account email address."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the account record was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest account update."
+        }
+      },
+      "required": ["uid", "displayName", "email", "createdAt", "updatedAt"]
+    },
+    "SavedConversion": {
+      "title": "Saved MP4 Conversion",
+      "description": "Metadata for a YouTube-to-MP4 video conversion saved under a user's Firebase account.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Deterministic conversion key (videoId_quality)."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who converted the video."
+        },
+        "videoId": {
+          "type": "string",
+          "minLength": 11,
+          "maxLength": 11,
+          "pattern": "^[a-zA-Z0-9_\\-]{11}$",
+          "description": "Canonical 11-character YouTube video ID."
+        },
+        "canonicalUrl": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 120,
+          "pattern": "^https://www\\.youtube\\.com/watch\\?v=[a-zA-Z0-9_\\-]{11}$",
+          "description": "Canonical YouTube watch URL."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "YouTube video title."
+        },
+        "author": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "YouTube channel or creator name."
+        },
+        "thumbnailUrl": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 500,
+          "pattern": "^https://i[0-9]*\\.ytimg\\.com/.*$",
+          "description": "YouTube thumbnail image URL."
+        },
+        "durationSeconds": {
+          "type": "integer",
+          "description": "Video duration in seconds (0 or positive integer)."
+        },
+        "quality": {
+          "type": "string",
+          "enum": ["1080", "720", "480", "360"],
+          "description": "Selected MP4 output height preset."
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Converted MP4 file size in bytes."
+        },
+        "filename": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 140,
+          "description": "Sanitized MP4 download filename."
+        },
+        "lastJobId": {
+          "type": "string",
+          "minLength": 36,
+          "maxLength": 36,
+          "pattern": "^[0-9a-fA-F\\-]{36}$",
+          "description": "Latest server conversion job UUID."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when first converted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest conversion."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "videoId",
+        "canonicalUrl",
+        "title",
+        "author",
+        "thumbnailUrl",
+        "durationSeconds",
+        "quality",
+        "fileSizeBytes",
+        "filename",
+        "lastJobId",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Private user account profile document readable and writable only by the owning verified user."
+    },
+    "/users/{userId}/conversions/{conversionId}": {
+      "schema": { "$ref": "#/entities/SavedConversion" },
+      "description": "Saved MP4 conversion records belonging to the parent user account."
+    }
+  }
+}

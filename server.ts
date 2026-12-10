@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
+import http from 'node:http';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import {
@@ -87,7 +88,7 @@ async function startServer() {
       author: typeof body.author === 'string' ? body.author.slice(0, 120) : undefined,
       thumbnailUrl:
         typeof body.thumbnailUrl === 'string' &&
-        /^https:\/\/i\.ytimg\.com\//i.test(body.thumbnailUrl)
+        /^https:\/\/i[0-9]*\.ytimg\.com\//i.test(body.thumbnailUrl)
           ? body.thumbnailUrl
           : undefined,
       durationSeconds:
@@ -155,6 +156,8 @@ async function startServer() {
   }, 5 * 60 * 1000);
   cleanupTimer.unref();
 
+  const httpServer = http.createServer(app);
+
   const isProd = process.env.NODE_ENV === 'production' && fs.existsSync(DIST_DIR);
   if (isProd) {
     app.use(express.static(DIST_DIR));
@@ -163,13 +166,37 @@ async function startServer() {
     });
   } else {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: {
+        middlewareMode: true,
+        hmr: false,
+        ws: false,
+      },
       appType: 'spa',
     });
+
+    app.get('/@vite/client', async (_req, res, next) => {
+      try {
+        const transformed = await vite.transformRequest('/@vite/client');
+        if (!transformed?.code) {
+          next();
+          return;
+        }
+        const code = transformed.code.replace(
+          /transport\.connect\(createHMRHandler\(handleMessage\)\);?/g,
+          '/* HMR WebSocket disabled */',
+        );
+        res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+        res.setHeader('Cache-Control', 'no-cache');
+        res.send(code);
+      } catch {
+        next();
+      }
+    });
+
     app.use(vite.middlewares);
   }
 
-  app.listen(PORT, '0.0.0.0', () => {
+  httpServer.listen(PORT, '0.0.0.0', () => {
     console.log(`FramePull server listening on http://localhost:${PORT}`);
   });
 }
